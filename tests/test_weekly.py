@@ -113,3 +113,19 @@ def test_rebuilding_a_past_week_uses_only_that_weeks_stars(conn):
     # 주간(10-15~10-21) 뒤에 별표한 b는 빠지고, a의 상태 변화(10-30)는 이 주의 변화가 아니다.
     assert [s["key"] for s in listed] == ["a"]
     assert listed[0]["changed_this_week"] is False
+
+
+def test_hidden_terms_keep_patents_and_keywords_out_of_report_lists(conn, monkeypatch):
+    monkeypatch.setenv("REPORT_HIDDEN_TERMS", "전고체")
+    pid = conn.execute("SELECT id FROM patents WHERE relevant = 1").fetchone()[0]
+    conn.execute("UPDATE patents SET title_ko = '전고체 전지' WHERE id = ?", (pid,))
+    content = json.loads(conn.execute("SELECT content FROM patent_briefings").fetchone()[0])
+    for item in content["items"]:
+        item["rank"] = 1
+    conn.execute("UPDATE patent_briefings SET content = ?", (json.dumps(content),))
+
+    stats = weekly.build_stats(conn, END, ["이차전지"])
+
+    assert stats["keywords"] == []  # '전고체 전해질' 키워드가 빠진다
+    assert stats["patents"]["spotlight"] == []  # 제목에 낱말이 든 주목 특허도 빠진다
+    assert stats["patents"]["total"] == 1  # 특허 수는 그대로 센다

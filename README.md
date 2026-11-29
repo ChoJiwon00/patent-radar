@@ -10,6 +10,7 @@
 · 심층 리포트 [① 고밀도 LFP](reports/deep/high-density-lfp-2026-10.md) · [② LFP 양산 공정](reports/deep/lfp-process-2026-10.md)
 · [청구항 숫자 지도](https://chojiwon00.github.io/patent-radar/claims.html)
 · [보고서 모음](reports/)
+· [시행착오 기록](docs/troubleshooting.md)
 · [특허 한 장 가이드](https://chojiwon00.github.io/patent-radar/guide.html)
 · [Battery Life Lab](https://github.com/ChoJiwon00/battery-life-lab)
 · [포트폴리오 홈](https://chojiwon00.github.io/)
@@ -154,7 +155,8 @@ patent-radar/
 ├─ artifact/briefing.html    브리핑 페이지 (claude.ai와 GitHub Pages가 함께 씀)
 ├─ config/topics.toml        뉴스 주제·검색어·IPC 분류·관심 회사·관심 키워드·특허 검색 설정
 ├─ config/deep/              주제 심층 리포트의 검색어 설정
-├─ docs/                     GitHub Pages 공개 사이트 (index.html + data/, 특허 한 장 가이드 guide.html, 청구항 숫자 지도 claims.html)
+├─ docs/                     GitHub Pages 공개 사이트 (index.html + data/, 특허 한 장 가이드 guide.html, 청구항 숫자 지도 claims.html),
+│                            시행착오 기록 troubleshooting.md
 ├─ reports/                  날짜별 특허 브리핑, 주간 리포트(weekly/), 월간 리포트(monthly/), 주제 심층 리포트(deep/)
 ├─ patent_radar/
 │  ├─ __main__.py            명령줄 진입점
@@ -222,3 +224,8 @@ Claude Code에서는 `/daily-briefing`, `/patent-briefing`(또는 `/patent-brief
 ## 기술 스택
 
 Python 3.13 · SQLite · httpx · FastAPI · HTML/CSS/JavaScript · Claude Code (스킬·예약 작업) · GitHub Actions · GitHub Pages
+
+## 라이선스
+
+코드와 이 저장소에서 쓴 글은 [MIT 라이선스](LICENSE)를 따라요. 특허 원문·서지 정보와 기사 제목·링크의 권리는
+각 출처(KIPRIS, USPTO, Google Patents, 각 언론사)에 있어요.

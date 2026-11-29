@@ -1,6 +1,7 @@
 """경로, 비밀 값(.env), 뉴스 주제 설정."""
 
 import os
+import re
 import tomllib
 from dataclasses import dataclass
 from datetime import timedelta, timezone
@@ -100,3 +101,12 @@ def load_patent_settings(path: Path = TOPICS_PATH) -> PatentSettings:
 
 def kipris_api_key() -> str | None:
     return os.getenv("KIPRIS_API_KEY") or None
+
+
+def report_hidden_terms() -> re.Pattern | None:
+    """주간·월간 리포트의 자동 목록(주목 특허·관심 회사·키워드)에서 뺄 낱말 (.env의 REPORT_HIDDEN_TERMS, 정규식).
+
+    일간 특허 보고서는 청구항을 그대로 옮기므로 이 설정을 쓰지 않는다. 비어 있으면 아무것도 빼지 않는다.
+    """
+    value = (os.getenv("REPORT_HIDDEN_TERMS") or "").strip()
+    return re.compile(value, re.IGNORECASE) if value else None

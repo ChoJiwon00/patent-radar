@@ -10,7 +10,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 
 from . import patents, stars
-from .config import KST
+from .config import KST, report_hidden_terms
 from .patents import COUNTRIES, COUNTRY_NAMES, split_applicants
 
 DAYS = 7
@@ -78,7 +78,9 @@ def stats_for_days(conn: sqlite3.Connection, days: list[str], topic_order: list[
             for k in t["keywords"]:
                 keyword_days[k["ko"]] += 1
                 keyword_topic.setdefault(k["ko"], t["name"])
-    keywords = [{"ko": k, "topic": keyword_topic[k], "days": n} for k, n in keyword_days.most_common(keyword_limit)]
+    hidden = report_hidden_terms()
+    keywords = [{"ko": k, "topic": keyword_topic[k], "days": n} for k, n in keyword_days.most_common()
+                if not (hidden and hidden.search(k))][:keyword_limit]
 
     # 특허 브리핑: 이번 주에 보여준 특허
     shown: dict[int, dict] = {}
@@ -115,9 +117,13 @@ def stats_for_days(conn: sqlite3.Connection, days: list[str], topic_order: list[
                 "score": shown[pid]["score"], "reasons": shown[pid]["reasons"], "company": shown[pid]["company"],
                 "days_hot": shown[pid]["days_hot"]}
 
-    spotlight = sorted((brief(pid) for pid in relevant if shown[pid]["rank"]),
+    def listed(pid: int) -> bool:
+        # 숨길 낱말(.env)이 제목에 든 특허는 목록에 싣지 않는다. 특허 수·나라·분류 통계는 그대로 센다.
+        return not (hidden and hidden.search(f"{rows[pid]['title']} {rows[pid]['title_ko'] or ''}"))
+
+    spotlight = sorted((brief(pid) for pid in relevant if shown[pid]["rank"] and listed(pid)),
                        key=lambda p: (p["rank"], -p["score"]))
-    companies = [brief(pid) for pid in relevant if shown[pid]["company"]]
+    companies = [brief(pid) for pid in relevant if shown[pid]["company"] and listed(pid)]
 
     # 지난 주간을 다시 만들 때도 그 주의 모습이 되도록, 주간 뒤에 별표한 특허는 빼고 그 주 안의 변화만 센다.
     star_list = [s for s in stars.listing(conn) if (s["starred_at"] or "")[:10] <= days[-1]]
