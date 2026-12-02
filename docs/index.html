@@ -726,7 +726,7 @@
       el("div", { className: "tiles" },
         tile("뉴스 기사", s.news.total, `브리핑 ${s.briefings.length}일`),
         tile("새 특허", p.total, p.low ? `관련 낮음 ${p.low}건 제외` : null),
-        tile("🔥 주목 특허", p.spotlight.length),
+        tile("🔥 주목 특허", p.hot_total || p.spotlight.length, p.hot_total > p.spotlight.length ? `상위 ${p.spotlight.length}건만 아래에` : null),
         tile("나라별 특허", p.by_country.map((b) => b.count).join(" · "), p.by_country.map((b) => b.name).join(" · "))),
       el("section", { className: "block" }, el("header", {}, el("h2", { textContent: "이번 주 흐름" })),
         el("div", { className: "trends" }, ...c.trends.map((t) => topicEl("article", { className: "trend" }, t.topic,

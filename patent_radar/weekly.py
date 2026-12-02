@@ -138,7 +138,7 @@ def stats_for_days(conn: sqlite3.Connection, days: list[str], topic_order: list[
             "by_country": [{"country": c, "name": COUNTRY_NAMES[c], "count": by_country.get(c, 0)} for c in COUNTRIES],
             "top_applicants": [{"name": n, "count": c} for n, c in applicants.most_common(8)],
             "top_ipc": [{"code": k, "label": IPC_LABELS.get(k, "기타 분류"), "count": c} for k, c in ipc.most_common(8)],
-            "spotlight": spotlight[:spotlight_limit], "companies": companies[:10],
+            "spotlight": spotlight[:spotlight_limit], "hot_total": len(spotlight), "companies": companies[:10],
         },
         "stars": star_list,
     }
@@ -216,7 +216,7 @@ def report_markdown(report: dict) -> str:
     lines += ["## 한눈에 보기", "",
               "| 뉴스 기사 | 새 특허 | 🔥 주목 특허 | " + " | ".join(f"{b['name']} 특허" for b in p["by_country"]) + " |",
               "|---|---|---|" + "---|" * len(p["by_country"]),
-              f"| {s['news']['total']} | {p['total']} | {len(p['spotlight'])} | "
+              f"| {s['news']['total']} | {p['total']} | {p.get('hot_total', len(p['spotlight']))} | "
               + " | ".join(str(b["count"]) for b in p["by_country"]) + " |", ""]
 
     lines += ["## 이번 주 흐름", ""]
