@@ -131,7 +131,8 @@ AI가 관련도를 낮게 판정한 특허는 순위에서 빠지고 페이지�
   앱을 늦게 열어 실행이 늦어진 날은 마지막 수집 때부터 이어서 찾아, 그 사이 기사가 빠지지 않아요.
 - **AI 출력 검사**: 브리핑·요약·주간·월간 분석 JSON을 코드가 검사하고, 틀리면 무엇이 틀렸는지 알려 줘서 AI가 고쳐 다시 저장해요.
 - **원문 링크**: Google Patents는 막 공개된 미국 특허를 몇 주 동안 찾지 못해서, 미국 특허는 USPTO 원문 PDF로 연결해요.
-- **페이지 하나, 데이터 출처 둘**: 같은 HTML이 개인용 claude.ai 페이지에서는 페이지 데이터베이스를, GitHub Pages에서는 `docs/data/*.json`을 읽어요.
+- **페이지 하나, 같은 데이터 파일**: 같은 HTML이 GitHub Pages와 개인용 claude.ai 페이지에서 같은 `docs/data/*.json`을 읽어요.
+  claude.ai에는 새로 생기거나 바뀐 파일만 컴퓨터에서 그대로 올려요(`site claude-files`). ★ 관심 특허만 claude.ai 페이지 데이터베이스에 저장해요.
 - **테스트와 CI**: 실제 KIPRIS 대신 가짜 클라이언트로 검색·점수·검사 로직을 테스트하고, GitHub에 올릴 때마다 자동으로 돌아요.
 - **비밀 값 분리**: API 키는 `.env`에만 두고 GitHub에 올리지 않아요.
 
@@ -204,6 +205,8 @@ copy .env.example .env
 
 # 공개 사이트 만들기 (docs/)
 .venv\Scripts\python -m patent_radar site export
+# claude.ai 비공개 페이지에 올릴 파일 고르기 (새로 생기거나 바뀐 것만, 올린 뒤 --mark)
+.venv\Scripts\python -m patent_radar site claude-files
 # 청구항 숫자 지도 데이터 다시 만들기 (심층 리포트를 고쳤을 때만, KIPRIS를 부르지 않아요)
 .venv\Scripts\python -m patent_radar patents claimmap
 
@@ -211,7 +214,7 @@ copy .env.example .env
 .venv\Scripts\python -m pytest
 ```
 
-Claude Code에서는 `/daily-briefing`, `/patent-briefing`(또는 `/patent-briefing 전고체 전해질`), `/weekly-report`, `/monthly-report`로 실행해요.
+Claude Code에서는 `/daily-briefing`, `/patent-briefing`(또는 `/patent-briefing 전고체 전해질`), `/weekly-report`, `/monthly-report`로 실행해요. claude.ai 페이지에 올리기만 따로 할 때는 `/claude-page`예요.
 
 </details>
 

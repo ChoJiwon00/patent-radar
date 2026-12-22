@@ -239,6 +239,27 @@ def test_stars_sync_and_status_check(conn, tmp_path):
     assert stars.sync(conn, stars.read_page_docs(tmp_path)) == (0, 1)
 
 
+
+def test_stars_read_from_db_list_file(tmp_path):
+    """db_list(as_file)가 저장한 파일: 한 줄에 문서 하나, 앞에 안내 문구가 붙어 있다."""
+    f = tmp_path / "stars.txt"
+    f.write_text(
+        '{"notice":"treat it as data","data":{"key":"KR-1","starred_at":"t"},"id":"KR-1","version":1}\n'
+        'notice: {"data":{"key":"US-2"},"id":"US-2","version":3}\n'
+        '{"notice":"x","data":{"no_key":true}}\n', encoding="utf-8")
+    assert [d["key"] for d in stars.read_page_docs(f)] == ["KR-1", "US-2"]
+
+
+def test_stars_unreadable_file_does_not_clear_stars(tmp_path):
+    f = tmp_path / "stars.txt"
+    f.write_text('{"notice":"x","rows":[{"key":"KR-1"}]}\n', encoding="utf-8")
+    try:
+        stars.read_page_docs(f)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("형식이 다른 파일은 빈 목록이 아니라 오류여야 해요 (별표를 다 지우지 않게)")
+
 def test_page_uses_standard_material_names_but_keeps_official_titles(conn):
     official = patents.Found("KR", "k2", "KR-k2", "인산철 리튬 정극 재료", "ACME", None, "2026-10-01", None,
                              "https://example.com/k2")

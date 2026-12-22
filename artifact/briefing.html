@@ -1,4 +1,5 @@
 <title>Patent Radar 브리핑</title>
+<meta name="claude:search" content="이차전지·ESS·반도체 뉴스와 한·미·중 특허를 날마다 한국어로 정리한 브리핑 페이지예요. 날짜를 골라 뉴스 요약, 주목 특허 해설, 주간·월간 리포트를 읽고, 특허에 별표를 달아 관심 특허로 추적해요. 제호와 날짜 칩 아래 세 주제가 단으로 나뉜 신문 같은 화면이에요. 특허 레이더, 뉴스·특허 브리핑이라고도 불러요.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -972,51 +973,90 @@
     render();
   });
 
-  async function startDb(db) {
+  // 브리핑·리포트 종류별로 페이지 DB 컬렉션 이름, state 칸, 같은 문서인지 가르는 열쇠.
+  const KINDS = [["briefings", "docs", "day"], ["patent_briefings", "patents", "day"], ["weekly_reports", "weeks", "end"],
+    ["monthly_reports", "months", "month"]];
+
+  // data/index.json과 그 안에 적힌 날짜·주·달 파일을 읽는다. GitHub Pages에서는 docs/data/를,
+  // claude.ai에서는 Claude가 페이지에 함께 올린 같은 파일을 읽는다. 파일 하나가 없거나 깨져도 나머지는 쓴다.
+  async function loadFiles() {
+    const get = (path) => fetch(path, { cache: "no-cache" }).then((r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    });
+    const some = async (paths) =>
+      (await Promise.allSettled(paths.map(get))).filter((r) => r.status === "fulfilled").map((r) => r.value);
+    const index = await get("data/index.json");
+    const days = await some((index.days || []).map((d) => `data/days/${d}.json`));
+    return {
+      docs: days.map((d) => d.briefing).filter(Boolean),
+      patents: days.map((d) => d.patents).filter(Boolean),
+      weeks: await some((index.weeks || []).map((w) => `data/weeks/${w}.json`)),
+      months: await some((index.months || []).map((m) => `data/months/${m}.json`)),
+      generatedAt: index.generated_at || null,
+    };
+  }
+
+  function showUpdated(at) {
+    if (typeof at === "string") {
+      document.getElementById("updated").textContent = ` · 마지막 업데이트 ${at.slice(0, 16).replace("T", " ")}`;
+    }
+  }
+
+  // 같은 열쇠(날짜·주·달)면 페이지 파일 쪽을 쓴다. 최신이 앞에 오게 정렬한다.
+  function merged(dbDocs, fileDocs, key) {
+    const byKey = new Map(dbDocs.map((d) => [d[key], d]));
+    for (const d of fileDocs) byKey.set(d[key], d);
+    return [...byKey.values()].filter((d) => typeof d[key] === "string").sort((a, b) => b[key].localeCompare(a[key]));
+  }
+
+  // claude.ai: 예전에 올린 문서는 페이지 DB 컬렉션에, 2026-12-22부터 올리는 문서는 페이지 파일(files)에 있다.
+  // 둘을 합쳐 보여 주고, ★ 관심 특허는 DB에만 있다.
+  async function startDb(db, files) {
     state.source = "db";
     state.db = db;
+    if (files) showUpdated(files.generatedAt);
     const loaded = new Set();
-    const need = 5;
-    const listen = (collection, field, orderField) =>
-      db.collection(collection).orderBy(orderField, "desc").limit(60).onSnapshot(
+    const need = KINDS.length + 1;
+    const done = (field) => {
+      loaded.add(field);
+      if (loaded.size >= need) settle();
+    };
+    for (const [collection, field, key] of KINDS) {
+      const fileDocs = files ? files[field] : [];
+      db.collection(collection).orderBy(key, "desc").limit(60).onSnapshot(
         (snap) => {
-          const docs = snap.docs.filter((d) => d.exists);
-          if (field === "stars") state.stars = new Map(docs.map((d) => [d.id, d.data()]));
-          else state[field] = docs.map((d) => d.data());
-          loaded.add(field);
-          if (loaded.size >= need) settle();
+          state[field] = merged(snap.docs.filter((d) => d.exists).map((d) => d.data()), fileDocs, key);
+          done(field);
         },
         () => {
-          if (field === "stars") {
-            state.starError = true;
-            loaded.add(field);
-            if (loaded.size >= need) settle();
+          if (fileDocs.length) {
+            state[field] = merged([], fileDocs, key);
+            done(field);
             return;
           }
           state.status = "error";
           render();
         },
       );
-    listen("briefings", "docs", "day");
-    listen("patent_briefings", "patents", "day");
-    listen("weekly_reports", "weeks", "end");
-    listen("monthly_reports", "months", "month");
-    listen("stars", "stars", "starred_at");
+    }
+    db.collection("stars").orderBy("starred_at", "desc").limit(60).onSnapshot(
+      (snap) => {
+        state.stars = new Map(snap.docs.filter((d) => d.exists).map((d) => [d.id, d.data()]));
+        done("stars");
+      },
+      () => {
+        state.starError = true;
+        done("stars");
+      },
+    );
   }
 
   async function startFiles() {
-    const get = (path) => fetch(path).then((r) => {
-      if (!r.ok) throw new Error(String(r.status));
-      return r.json();
-    });
-    const index = await get("data/index.json");
-    const days = await Promise.all(index.days.map((d) => get(`data/days/${d}.json`)));
+    const files = await loadFiles();
     state.source = "files";
-    state.docs = days.map((d) => d.briefing).filter(Boolean);
-    state.patents = days.map((d) => d.patents).filter(Boolean);
-    state.weeks = await Promise.all(index.weeks.map((w) => get(`data/weeks/${w}.json`)));
-    state.months = await Promise.all((index.months || []).map((m) => get(`data/months/${m}.json`)));
-    document.getElementById("updated").textContent = ` · 마지막 업데이트 ${index.generated_at.slice(0, 16).replace("T", " ")}`;
+    for (const [, field] of KINDS) state[field] = files[field];
+    showUpdated(files.generatedAt);
     settle();
   }
 
@@ -1031,7 +1071,15 @@
       }
     }
     const db = window.claude && window.claude.use ? await window.claude.use("db") : null;
-    if (db) return startDb(db);
+    if (db) {
+      let files = null;
+      try {
+        files = await loadFiles();
+      } catch (e) {
+        // 페이지 파일이 아직 없거나 못 읽었다. DB 컬렉션만 읽는다.
+      }
+      return startDb(db, files);
+    }
     try {
       await startFiles();
     } catch (e) {

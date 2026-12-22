@@ -1,7 +1,7 @@
 ---
 name: weekly-report
 description: Patent Radar의 주간 트렌드 리포트. 지난 7일 동안의 뉴스·특허 브리핑에서 통계(기사 수, 자주 나온 기술 키워드, 출원인·기술 분류 순위, 주목 특허)를 뽑고, ★ 관심 특허의 진행 상태를 확인한 뒤, 일주일의 흐름을 한국어로 분석해 claude.ai 페이지·GitHub 보고서·공개 사이트에 올린다. "주간 리포트", "이번 주 정리", "weekly report"를 요청받거나 월요일 0시 예약 작업에서 실행된다.
-allowed-tools: PowerShell(.venv\Scripts\python.exe -m patent_radar *), Edit(data/**), Read(data/**), ArtifactData, Bash(git add reports docs), Bash(git diff --cached *), Bash(git commit *), Bash(git pull --rebase --autostash origin main), Bash(git rebase --abort), Bash(git push origin main)
+allowed-tools: PowerShell(.venv\Scripts\python.exe -m patent_radar *), Edit(data/**), Read(data/**), Read(data/claude-page/**), mcp__claude-artifacts__list_files, mcp__claude-artifacts__publish_files, Bash(git add reports docs), Bash(git diff --cached *), Bash(git commit *), Bash(git pull --rebase --autostash origin main), Bash(git rebase --abort), Bash(git push origin main)
 ---
 
 # 주간 트렌드 리포트
@@ -46,20 +46,12 @@ allowed-tools: PowerShell(.venv\Scripts\python.exe -m patent_radar *), Edit(data
 ```
 
 ```
-.venv\Scripts\python.exe -m patent_radar weekly save data/weekly-commentary.json --page data/weekly-page.json
+.venv\Scripts\python.exe -m patent_radar weekly save data/weekly-commentary.json
 ```
 
 "형식 오류"가 나오면 메시지대로 고쳐 다시 저장한다. `--end`를 썼으면 여기에도 같은 `--end`를 붙인다.
 
-## 4. claude.ai 페이지에 올리기
-
-1. `ArtifactData`: `action: "get"`, 위 `url`, `collection: "weekly_reports"`, `doc_id`는 마지막 날(YYYY-MM-DD).
-2. `action: "set"`, 같은 `url`·`collection`·`doc_id`, `file_path`는 `data/weekly-page.json`의 절대 경로.
-   1에서 문서가 있었으면 그 `version`을 `if_version`으로 넘긴다.
-
-실패해도 다시 시도하지 말고 보고에 적는다.
-
-## 5. GitHub에 올리기
+## 4. GitHub에 올리기
 
 1. `.venv\Scripts\python.exe -m patent_radar site export`
 2. Bash 도구로 `git add reports docs`, `git diff --cached --name-only`. `reports/`·`docs/` 밖의 파일이 있으면 멈추고 보고한다.
@@ -67,6 +59,11 @@ allowed-tools: PowerShell(.venv\Scripts\python.exe -m patent_radar *), Edit(data
 4. `git pull --rebase --autostash origin main`. 다른 컴퓨터에서 올린 커밋을 먼저 받고 이번 커밋을 그 뒤에 붙인다.
    실패하면 push하지 말고 오류를 보고한다. 충돌로 멈췄으면 `git rebase --abort`로 되돌린 뒤 보고한다.
 5. `git push origin main`. 실패하면 다시 시도하지 말고 오류를 보고한다.
+
+## 5. claude.ai 페이지에 올리기
+
+`.claude/skills/claude-page/SKILL.md`의 순서를 따른다 (4단계에서 `site export`를 했으니 그 1번은 건너뛴다).
+실패해도 다시 시도하지 말고 보고에 적는다.
 
 ## 6. 보고하기
 

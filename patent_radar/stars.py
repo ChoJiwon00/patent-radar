@@ -1,7 +1,7 @@
 """★ 관심 특허. claude.ai 브리핑 페이지에서 별표한 특허를 가져와 진행 상태(공개 → 등록 등)를 추적한다.
 
-페이지는 별표를 페이지 데이터베이스의 'stars' 컬렉션에 저장한다. 스킬이 ArtifactData로 그 문서들을
-폴더에 내려받으면 sync()가 로컬 DB와 맞추고, check()가 한국 특허의 진행 상태를 KIPRIS에서 다시 확인한다.
+페이지는 별표를 페이지 데이터베이스의 'stars' 컬렉션에 저장한다. 스킬이 db_list(as_file)로 그 문서들을
+파일에 내려받으면 sync()가 로컬 DB와 맞추고, check()가 한국 특허의 진행 상태를 KIPRIS에서 다시 확인한다.
 미국·중국 특허는 KIPRIS에서 진행 상태를 알 수 없어 추적하지 않는다.
 """
 
@@ -14,18 +14,37 @@ from .config import KST
 from .patents import NOT_ANSWERING, KiprisDownError, KiprisError, display_url
 
 
-def read_page_docs(folder: Path) -> list[dict]:
-    """ArtifactData가 내려받은 stars 문서들. 폴더 안 stars/*.json 또는 *.json을 읽는다."""
-    folder = Path(folder)
-    files = sorted((folder / "stars").glob("*.json")) or sorted(folder.glob("*.json"))
-    docs = []
-    for f in files:
-        doc = json.loads(f.read_text(encoding="utf-8"))
-        if isinstance(doc.get("data"), dict):  # 내려받은 형식이 {"id", "version", "data"}인 경우
-            doc = doc["data"]
-        if isinstance(doc.get("key"), str):
-            docs.append(doc)
-    return docs
+def _page_doc(doc) -> dict | None:
+    if isinstance(doc, dict) and isinstance(doc.get("data"), dict):  # 내려받은 형식이 {"id", "version", "data"}인 경우
+        doc = doc["data"]
+    return doc if isinstance(doc, dict) and isinstance(doc.get("key"), str) else None
+
+
+def read_page_docs(path: Path) -> list[dict]:
+    """페이지 DB에서 내려받은 stars 문서들.
+
+    파일이면 db_list(as_file)가 저장한 형식(한 줄에 문서 하나, 줄 앞에 안내 문구가 붙을 수 있다)으로 읽고,
+    폴더면 그 안의 stars/*.json 또는 *.json을 읽는다. 파일에 내용이 있는데 문서를 하나도 못 읽으면
+    별표를 모두 지우지 않도록 오류를 낸다.
+    """
+    path = Path(path)
+    if path.is_file():
+        docs, lines = [], 0
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "{" not in line:
+                continue
+            lines += 1
+            try:
+                doc = _page_doc(json.loads(line[line.index("{"):]))
+            except json.JSONDecodeError:
+                continue
+            if doc:
+                docs.append(doc)
+        if lines and not docs:
+            raise ValueError(f"{path}에서 별표 문서를 하나도 읽지 못했어요 (형식이 달라요)")
+        return docs
+    files = sorted((path / "stars").glob("*.json")) or sorted(path.glob("*.json"))
+    return [doc for f in files if (doc := _page_doc(json.loads(f.read_text(encoding="utf-8"))))]
 
 
 def sync(conn: sqlite3.Connection, docs: list[dict]) -> tuple[int, int]:

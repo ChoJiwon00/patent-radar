@@ -15,13 +15,14 @@
     python -m patent_radar patents usage         이번 달 KIPRIS 호출 수(국내+해외 합계)와 오늘 하루 예산을 보여준다
     python -m patent_radar patents deep CONFIG --out FILE   주제 하나를 깊게 모은다 (매일 브리핑 기록에는 넣지 않음)
     python -m patent_radar patents claimmap      심층 리포트의 청구항 숫자를 사이트 그래프용 데이터로 만든다
-    python -m patent_radar stars sync FOLDER     페이지에서 별표한 관심 특허 목록과 맞춘다
+    python -m patent_radar stars sync FILE       페이지에서 별표한 관심 특허 목록(db_list로 내려받은 파일)과 맞춘다
     python -m patent_radar stars check           한국 관심 특허의 진행 상태를 다시 확인한다
     python -m patent_radar weekly stats          일주일 통계를 뽑는다 (주간 리포트용)
     python -m patent_radar weekly save FILE      AI 분석을 저장하고 reports/weekly/날짜.md를 만든다
     python -m patent_radar monthly stats         지난달 통계를 뽑는다 (월간 리포트용, 매월 1일)
     python -m patent_radar monthly save FILE     AI 분석을 저장하고 reports/monthly/YYYY-MM.md를 만든다
     python -m patent_radar site export           GitHub Pages 공개 사이트(docs/)를 만든다
+    python -m patent_radar site claude-files     claude.ai 페이지에 올릴(새로 생기거나 바뀐) 파일 목록. 올린 뒤 --mark
     python -m patent_radar gaps                  건너뛴 날(뉴스·특허 브리핑)과 다시·새로 만들 주간·월간 리포트를 JSON으로 보여준다
     python -m patent_radar serve                 웹페이지를 띄운다 (http://127.0.0.1:8000)
 """
@@ -403,7 +404,14 @@ def cmd_monthly_save(args: argparse.Namespace) -> int:
 
 
 def cmd_stars_sync(args: argparse.Namespace) -> int:
-    docs = stars.read_page_docs(Path(args.folder))
+    if args.empty == bool(args.folder):
+        print("내려받은 파일(또는 폴더)을 주거나, 페이지에 별표가 하나도 없으면 --empty만 주세요.")
+        return 2
+    try:
+        docs = [] if args.empty else stars.read_page_docs(Path(args.folder))
+    except (OSError, ValueError) as e:
+        print(f"별표 목록을 읽지 못해 맞추지 않았어요: {e}")
+        return 1
     with db.session() as conn:
         added, removed = stars.sync(conn, docs)
         total = conn.execute("SELECT COUNT(*) FROM stars").fetchone()[0]
@@ -495,6 +503,24 @@ def cmd_site_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_site_claude_files(args: argparse.Namespace) -> int:
+    if not (website.DOCS / "data" / "index.json").exists():
+        print("docs/data/index.json이 없어요. 먼저 site export를 실행하세요.")
+        return 1
+    found = website.claude_files(mark=args.mark, baseline=args.baseline)
+    if args.mark:
+        print(f"claude.ai 페이지에 올린 파일을 적어 두었어요 ({website.CLAUDE_SENT.name})")
+        return 0
+    print(json.dumps(found, ensure_ascii=False, indent=1))
+    if not found["files"]:
+        print("claude.ai 페이지에 새로 올릴 파일이 없어요.")
+        return 0
+    size = sum(f["bytes"] for f in found["files"])
+    print(f"올릴 파일 {len(found['files'])}개({size / 1024:.0f} KB), 지울 파일 {len(found['remove'])}개. "
+          "올리기 전에 files의 path를 모두 Read로 끝까지 읽고, 올린 뒤 --mark로 다시 실행하세요.")
+    return 0
+
+
 def cmd_gaps(args: argparse.Namespace) -> int:
     if args.days < 1:
         print("--days는 1 이상이어야 해요.")
@@ -579,7 +605,8 @@ def main() -> int:
     p_stars = sub.add_parser("stars", help="★ 관심 특허 맞추기·상태 확인")
     stars_sub = p_stars.add_subparsers(dest="action", required=True)
     p_ssync = stars_sub.add_parser("sync", help="페이지에서 내려받은 별표 목록과 맞추기")
-    p_ssync.add_argument("folder", help="ArtifactData로 stars 문서를 내려받은 폴더")
+    p_ssync.add_argument("folder", nargs="?", help="db_list(as_file)로 stars를 내려받은 파일, 또는 stars 문서 JSON이 든 폴더")
+    p_ssync.add_argument("--empty", action="store_true", help="페이지에 별표가 하나도 없을 때 (db_list가 0건)")
     p_ssync.set_defaults(func=cmd_stars_sync)
     p_scheck = stars_sub.add_parser("check", help="한국 관심 특허의 진행 상태 다시 확인 (KIPRIS 호출)")
     p_scheck.set_defaults(func=cmd_stars_check)
@@ -613,6 +640,11 @@ def main() -> int:
     site_sub = p_site.add_subparsers(dest="action", required=True)
     p_sexport = site_sub.add_parser("export", help="docs/에 페이지와 데이터 JSON을 만든다")
     p_sexport.set_defaults(func=cmd_site_export)
+    p_sclaude = site_sub.add_parser("claude-files", help="claude.ai 페이지에 올릴(새로 생기거나 바뀐) 파일 목록과 사본")
+    p_sclaude.add_argument("--mark", action="store_true", help="올리기에 성공한 뒤 고른 파일을 '올림'으로 적어 둔다")
+    p_sclaude.add_argument("--baseline", metavar="YYYY-MM-DD",
+                           help="처음 한 번만: 이 날 앞의 문서는 페이지 DB에 이미 있다고 적는다")
+    p_sclaude.set_defaults(func=cmd_site_claude_files)
 
     p_gaps = sub.add_parser("gaps", help="건너뛴 날과 다시·새로 만들 주간·월간 리포트 찾기 (예약 작업이 채운다)")
     p_gaps.add_argument("--days", type=int, default=gaps.LOOKBACK_DAYS, help="오늘 전 며칠까지 살펴볼지")

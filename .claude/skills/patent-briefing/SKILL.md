@@ -1,23 +1,25 @@
 ---
 name: patent-briefing
 description: Patent Radar의 특허 브리핑. 뉴스 브리핑 키워드(또는 사용자가 준 키워드)와 고정 관심 키워드로 KIPRIS에서 한국·미국·중국 최신 특허를 찾고, 주제에 맞지 않는 분류·이미 본 특허는 빼고, 🔥 주목 특허는 순위를 매겨 맨 위에 올린 뒤, 청구항을 한국어로 자세히 해설하고 관련도를 판정해 claude.ai 페이지·GitHub 보고서·공개 사이트에 올린다. "특허 브리핑", "특허 찾아줘", "patent briefing"을 요청받거나 매일 0시 예약 작업에서 실행된다.
-allowed-tools: PowerShell(.venv\Scripts\python.exe -m patent_radar *), Edit(data/**), Read(data/**), ArtifactData, Bash(git add reports docs), Bash(git diff --cached *), Bash(git commit *), Bash(git pull --rebase --autostash origin main), Bash(git rebase --abort), Bash(git push origin main)
+allowed-tools: PowerShell(.venv\Scripts\python.exe -m patent_radar *), Edit(data/**), Read(data/**), mcp__claude-artifacts__list_files, mcp__claude-artifacts__publish_files, mcp__claude-artifacts__db_list, Bash(git add reports docs), Bash(git diff --cached *), Bash(git commit *), Bash(git pull --rebase --autostash origin main), Bash(git rebase --abort), Bash(git push origin main)
 ---
 
 # 특허 브리핑
 
 프로젝트(Patent Radar) 루트 폴더에서 아래 순서대로 진행한다. Python 명령은 `.venv\Scripts\python.exe`로 실행한다.
 사용자에게 보내는 말은 모두 한국어로 쓴다. claude.ai 브리핑 페이지 주소는 https://claude.ai/artifact/1BqRNiZ2mYqMX2t9bkegTd 이다.
-`ArtifactData` 도구가 보이지 않으면 ToolSearch로 `select:ArtifactData`를 불러온다.
+페이지 도구(`mcp__claude-artifacts__…`)가 보이지 않으면 ToolSearch로 `select:`와 도구 이름을 넣어 불러온다.
 
 ## 0. ★ 관심 특허 가져오기
 
 사용자가 페이지에서 별표한 특허를 로컬과 맞춘다.
 
-1. `ArtifactData`: `action: "list"`, 위 `url`, `collection: "stars"`, `out_dir`는 `data/page-db`의 절대 경로.
-2. `.venv\Scripts\python.exe -m patent_radar stars sync data/page-db`
+1. `mcp__claude-artifacts__db_list`: `slug`는 `1BqRNiZ2mYqMX2t9bkegTd`, `collection: "stars"`, `limit: 1000`, `as_file: true`.
+2. 결과에 따라 맞춘다.
+   - 문서가 0건이면(`count`가 0이거나 `docs`가 빈 목록이고 저장된 파일이 없으면) `.venv\Scripts\python.exe -m patent_radar stars sync --empty`
+   - 파일로 저장됐으면(결과 끝에 "saved to 경로"가 나온다) `.venv\Scripts\python.exe -m patent_radar stars sync "그 경로"`
 
-실패하면 건너뛰고 보고에 적는다 (별표가 하나도 없으면 0건으로 정상이다).
+실패하면 건너뛰고 보고에 적는다. 파일 형식을 못 읽으면 명령이 별표를 지우지 않고 멈춘다.
 
 ## 1. 특허 찾기
 
@@ -56,7 +58,7 @@ KIPRIS 무료 한도는 계정 하나에 국내·해외를 합쳐 월 1,000회�
     (미국·중국은 `abstract`도) 비어 있을 수 있다. 그런 특허는 제목과 초록에 있는 것만 꼭지 3개로 짧게 쓰고,
     "한도가 끝나 청구항을 가져오지 못해 제목(초록)만 보고 썼어요"처럼 밝힌다. 제목만으로 관련도를 정하기 어려우면
     `relevance_note`에 그렇게 적는다.
-- 새 특허가 0건이면 3단계(claude.ai 페이지)와 4단계(GitHub)를 건너뛰고 5단계 보고만 한다.
+- 새 특허가 0건이면 3단계(GitHub)와 4단계(claude.ai 페이지)를 건너뛰고 5단계 보고만 한다.
 
 결과는 `data/patents-today.json`에 저장된다. 각 항목:
 
@@ -120,16 +122,7 @@ KIPRIS 무료 한도는 계정 하나에 국내·해외를 합쳐 월 1,000회�
 .venv\Scripts\python.exe -m patent_radar patents rescore
 ```
 
-## 3. claude.ai 브리핑 페이지에 올리기
-
-1. `.venv\Scripts\python.exe -m patent_radar patents export data/patents-page.json`
-2. `ArtifactData`: `action: "get"`, 위 `url`, `collection: "patent_briefings"`, `doc_id`는 1단계 결과의 `day`.
-3. `action: "set"`, 같은 `url`·`collection`·`doc_id`, `file_path`는 `data/patents-page.json`의 절대 경로.
-   2에서 문서가 있었으면 그 `version`을 `if_version`으로 넘기고, 없었으면 뺀다.
-
-실패해도 다시 시도하지 말고 보고에 적는다.
-
-## 4. GitHub에 올리기 (보고서와 공개 사이트)
+## 3. GitHub에 올리기 (보고서와 공개 사이트)
 
 1. `.venv\Scripts\python.exe -m patent_radar patents report` → `reports/날짜.md`
 2. `.venv\Scripts\python.exe -m patent_radar site export` → `docs/` (GitHub Pages 공개 사이트)
@@ -143,6 +136,11 @@ KIPRIS 무료 한도는 계정 하나에 국내·해외를 합쳐 월 1,000회�
 5. `git pull --rebase --autostash origin main`. 다른 컴퓨터에서 올린 커밋을 먼저 받고 오늘 커밋을 그 뒤에 붙인다.
    실패하면 push하지 말고 오류를 보고한다. 충돌로 멈췄으면 `git rebase --abort`로 되돌린 뒤 보고한다.
 6. `git push origin main`. 실패하면 다시 시도하지 말고 오류를 보고한다.
+
+## 4. claude.ai 브리핑 페이지에 올리기
+
+`.claude/skills/claude-page/SKILL.md`의 순서를 따른다 (3단계에서 `site export`를 했으니 그 1번은 건너뛴다).
+뉴스 브리핑과 오늘 특허 브리핑이 한 파일(그날 날짜 파일)로 함께 올라간다. 실패해도 다시 시도하지 말고 보고에 적는다.
 
 ## 5. 보고하기
 

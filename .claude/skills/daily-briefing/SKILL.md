@@ -1,7 +1,7 @@
 ---
 name: daily-briefing
 description: Patent Radar의 하루 브리핑. 이차전지·ESS·반도체 뉴스를 새로 수집하고, 중요한 이야기를 골라 한국어로 요약하고, 특허 검색에 쓸 기술 키워드를 뽑아 저장한다. "오늘 브리핑", "뉴스 브리핑", "daily briefing"을 요청받거나 매일 아침 예약 작업에서 실행된다.
-allowed-tools: PowerShell(.venv\Scripts\python.exe -m patent_radar *), Edit(data/**), Read(data/**), ArtifactData
+allowed-tools: PowerShell(.venv\Scripts\python.exe -m patent_radar *), Edit(data/**), Read(data/**), Read(data/claude-page/**), mcp__claude-artifacts__list_files, mcp__claude-artifacts__publish_files
 ---
 
 # 하루 브리핑
@@ -97,17 +97,9 @@ allowed-tools: PowerShell(.venv\Scripts\python.exe -m patent_radar *), Edit(data
 
 ## 4. claude.ai 브리핑 페이지에 올리기
 
-사용자가 claude.ai 사이드바에 고정해 둔 비공개 페이지
-(https://claude.ai/artifact/1BqRNiZ2mYqMX2t9bkegTd)에도 같은 브리핑을 올린다.
-
-1. 페이지용 파일을 만든다.
-   ```
-   .venv\Scripts\python.exe -m patent_radar briefing export data/briefing-page.json
-   ```
-2. `ArtifactData` 도구를 쓴다. 보이지 않으면 ToolSearch로 `select:ArtifactData`를 불러온다.
-3. 먼저 `action: "get"`, `url`은 위 주소, `collection: "briefings"`, `doc_id`는 1단계의 `day`로 읽는다.
-4. `action: "set"`, 같은 `url`·`collection`·`doc_id`, `file_path`는 `data/briefing-page.json`의 절대 경로로 쓴다.
-   3에서 문서가 있었으면 그 `version`을 `if_version`으로 넘기고, 없었으면 `if_version`을 뺀다.
+사용자가 claude.ai 사이드바에 고정해 둔 비공개 페이지(https://claude.ai/artifact/1BqRNiZ2mYqMX2t9bkegTd)에도 같은 브리핑을 올린다.
+뒤이어 특허 브리핑을 할 거면(예약 작업처럼) 여기서는 건너뛴다. 특허 브리핑 마지막 단계가 그날 파일을 한 번에 올린다.
+뉴스 브리핑만 할 때는 `.claude/skills/claude-page/SKILL.md`의 순서를 따른다.
 
 여기서 실패해도 로컬 저장은 이미 끝났으니 다시 시도하지 말고, 실패 내용만 보고에 적는다.
 
@@ -134,7 +126,7 @@ JSON으로 알려 준다. 그보다 오래된 날은 사용자가 요청할 때 
    - 0시 실행은 그 전 하루의 기사를 모으므로 그날 몫은 대체로 전날 나온 기사다. 앞뒤 수집과 겹치지 않는 기간을
      코드가 정해(명령 출력 첫 줄) 그날 새 기사로 저장하고, 위 1단계와 같은 JSON을 낸다.
    - 앞날을 먼저 채우면 그 기간이 뒷날 몫까지 덮으니 순서를 지킨다.
-2. 2~3단계대로 쓰고 저장한다 (`day`는 채우는 날짜). 4단계는 `briefing export data/briefing-page.json --day YYYY-MM-DD`.
+2. 2~3단계대로 쓰고 저장한다 (`day`는 채우는 날짜). 페이지에는 다 채운 뒤 claude-page 스킬로 한 번에 올린다.
 3. 특허 브리핑도 같은 순서에 `--day YYYY-MM-DD`를 붙여 한다
    (`patents search`·`save-summaries`·`rescore`·`export`·`report`). 특허는 그날까지 공개된 것만 들어간다.
    예약 작업에서는 뉴스만 먼저 채우고, 특허는 오늘 특허 브리핑이 끝난 뒤에 채운다 (오늘 몫의 KIPRIS 예산을 먼저 쓰도록).
